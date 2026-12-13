@@ -59,6 +59,7 @@ productReveal.addEventListener('focusin',()=>{productReveal.style.setProperty('-
   const hero = document.querySelector('.hero');
   const logo = hero?.querySelector('.logo');
   const headline = hero?.querySelector('[data-i="hero2"]');
+  const mode = matchMedia("(prefers-reduced-motion: reduce)");
   if (!hero || !logo || !headline) return;
 
   let period;
