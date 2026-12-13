@@ -21,17 +21,12 @@
 @media(max-height:580px),(prefers-reduced-motion:reduce){.product-reveal{min-height:auto;padding:95px 0;--open:1!important;--appear:1!important;--copy:1!important}.product-reveal .reveal-stage{position:static;min-height:auto;padding:0 var(--pad)}}
 /* Red Dot · a single launch gesture, then scroll-driven product discovery. */
 .hero[data-red-dot] .hero-inner,.hero[data-red-dot] .scroll-cue svg{animation:none}
-.dueto-red-dot{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none;z-index:19;opacity:0;background:var(--red);border-radius:999px;transform-origin:center}
 
 .hero[data-red-dot] .red-dot-period{display:inline}
 
 
 
-.product-preview .red-dot-dock{position:absolute;top:6px;left:50%;margin-left:calc(clamp(92px,12vw,154px)/-2 + 9px);width:7px;height:7px;border-radius:50%;background:var(--red);opacity:0;transform:scale(.5);transition:opacity .24s,transform .32s cubic-bezier(.2,.8,.2,1);z-index:1;pointer-events:none}
-.product-preview[data-dot-active] .red-dot-dock{opacity:1;transform:scale(1)}
-.product-preview[data-dot-active] .preview-icon{box-shadow:0 10px 30px #1717170e}
-@media(max-width:700px){.product-preview .red-dot-dock{margin-left:calc(clamp(82px,26vw,120px)/-2 + 9px)}}
-@media(prefers-reduced-motion:reduce){.dueto-red-dot,.red-dot-dock{display:none!important}.hero[data-red-dot] .red-dot-period{color:inherit!important}}
+@media(prefers-reduced-motion:reduce){.hero[data-red-dot] .red-dot-period{color:inherit!important}}
 /* Keep each language on one line, with an actual text-space between the colors. */
 .hero h1{white-space:nowrap;font-size:clamp(1px,8.25vw,72px)}
 html:lang(pt) .hero h1{font-size:clamp(1px,6.35vw,72px)}
@@ -64,22 +59,7 @@ productReveal.addEventListener('focusin',()=>{productReveal.style.setProperty('-
   const hero = document.querySelector('.hero');
   const logo = hero?.querySelector('.logo');
   const headline = hero?.querySelector('[data-i="hero2"]');
-  const products = document.querySelector('#apps');
-  const cards = [...document.querySelectorAll('.product-preview')];
-  const mode = matchMedia('(prefers-reduced-motion: reduce)');
-  if (!hero || !logo || !headline || !products || cards.length !== 2) return;
-
-  const motionDot = document.createElement('i');
-  motionDot.className = 'dueto-red-dot';
-  motionDot.setAttribute('aria-hidden','true');
-  document.body.append(motionDot);
-  const docks = cards.map(card => {
-    const dock = document.createElement('i');
-    dock.className = 'red-dot-dock';
-    dock.setAttribute('aria-hidden','true');
-    card.prepend(dock);
-    return dock;
-  });
+  if (!hero || !logo || !headline) return;
 
   let period;
   function findPeriod() {
@@ -99,15 +79,8 @@ productReveal.addEventListener('focusin',()=>{productReveal.style.setProperty('-
   });
   translation.observe(headline,{childList:true});
 
-  const pose = (x,y,w=7,h=w,opacity=1) => ({
-    transform: `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`,
-    width:`${w}px`,height:`${h}px`,opacity
-  });
-  const center = r => [r.left + r.width/2,r.top + r.height/2];
   const clamp = x => Math.min(1,Math.max(0,x));
-  const mix = (a,b,t) => a+(b-a)*t;
-  const ease = t => t*t*(3-2*t);
-  let introFrame = 0, waiting = false;
+  let introFrame = 0;
   let backdrop, sparks;
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = (name, attrs, parent) => {
@@ -128,16 +101,13 @@ productReveal.addEventListener('focusin',()=>{productReveal.style.setProperty('-
     logo.style.removeProperty('transform');
     logo.style.removeProperty('opacity');
     logo.style.removeProperty('filter');
-    motionDot.style.opacity = '0';
     if (!mode.matches) findPeriod();
-    requestUpdate();
   }
   function opening() {
     if (mode.matches || scrollY > 24 || location.hash && location.hash !== '#home') {
       document.documentElement.removeAttribute("data-headline-pending");
       hero.dataset.redDot = 'ready';
       if (!mode.matches) findPeriod();
-      requestUpdate();
       return;
     }
     findPeriod();
@@ -198,47 +168,9 @@ productReveal.addEventListener('focusin',()=>{productReveal.style.setProperty('-
     draw(start);
   }
 
-  function journey() {
-    waiting = false;
-    if (hero.dataset.redDot === 'intro') {
-      if (scrollY > 50 || mode.matches) finishIntro();
-      return;
-    }
-    if (mode.matches) {
-      motionDot.style.opacity = '0';
-      cards.forEach(c=>c.removeAttribute('data-dot-active'));
-      return;
-    }
-    const h = innerHeight, r = products.getBoundingClientRect();
-    if (r.top > h*.88 || r.bottom < h*.13) {
-      motionDot.style.opacity = '0';
-      cards.forEach(c=>c.removeAttribute('data-dot-active'));
-      return;
-    }
-    const [left,right] = docks.map(el=>center(el.getBoundingClientRect()));
-    const p = clamp((h*.67-r.top)/(h*.74+Math.max(0,r.height-h)));
-    const t = ease(clamp((p-.43)/.42));
-    const startX = (left[0]+right[0])/2;
-    const startY = Math.min(left[1],right[1])-24;
-    let x,y;
-    if (p < .43) {
-      const lead=ease(clamp((p-.08)/.35));
-      x=mix(startX,left[0],lead);y=mix(startY,left[1],lead);
-    } else {
-      x=mix(left[0],right[0],t);
-      y=mix(left[1],right[1],t)-Math.sin(t*Math.PI)*24;
-    }
-    const visibility = clamp(p/.16)*clamp((1-p)/.19);
-    Object.assign(motionDot.style,pose(x,y,7,7,visibility));
-    cards[0].toggleAttribute('data-dot-active',p>=.41 && p<.62);
-    cards[1].toggleAttribute('data-dot-active',p>=.82);
-  }
-  function requestUpdate() {
-    if (!waiting) { waiting = true; requestAnimationFrame(journey); }
-  }
-  addEventListener('scroll',requestUpdate,{passive:true});
-  addEventListener('resize',() => {finishIntro();requestUpdate()},{passive:true});
-  mode.addEventListener('change',() => {finishIntro();requestUpdate()});
+  addEventListener("scroll", () => { if (scrollY > 50) finishIntro(); }, {passive:true});
+  addEventListener("resize", finishIntro, {passive:true});
+  mode.addEventListener("change", finishIntro);
   opening();
 })();
 </script></body></html>
